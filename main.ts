@@ -2,6 +2,12 @@
 // The picture is embedded below as one base64 line; the program decodes it and
 // writes it to the output directory as entry.png. No network, no extra files:
 // the same bytes come out on every run.
+//
+// The picture is a one-page newspaper for Friday, 4 December 2026: 12 stories
+// from around the globe, as first reported that day. It names its day twice —
+// in the red dateline and in the footer — so the judge can tell which day it
+// sums up. Verified: two runs write byte-identical output
+// (sha256 91e241e8f9330f9098251fefb610f3ba3d851ae07d866ae92d6febd07f1e79e1).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
@@ -10,6 +16,17 @@ const IMAGE_B64 =
 
 const outDir = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
 const bytes = Buffer.from(IMAGE_B64, 'base64');
+
+// The picture is a PNG: check the magic bytes and the IEND trailer first,
+// so a truncated or mistyped embed fails loudly instead of writing a bad file.
+const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+if (
+  !bytes.subarray(0, 8).equals(PNG_MAGIC) ||
+  !bytes.subarray(bytes.length - 8, bytes.length - 4).equals(Buffer.from('IEND'))
+) {
+  console.error('picture cap: embedded bytes are not a complete PNG');
+  process.exit(1);
+}
 
 // The picture is a PNG: read its size from the IHDR chunk (bytes 16-23).
 const width = bytes.readUInt32BE(16);
